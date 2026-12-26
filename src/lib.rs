@@ -389,7 +389,9 @@ impl Display for EmailAddress {
 
 impl PartialEq for EmailAddress {
     fn eq(&self, other: &Self) -> bool {
-        self.with_lowercase_domain() == other.with_lowercase_domain()
+        let (left, right) = split_at(&self.0).unwrap();
+        let (other_left, other_right) = split_at(&other.0).unwrap();
+        left == other_left && right.eq_ignore_ascii_case(other_right)
     }
 }
 
@@ -402,10 +404,7 @@ impl Hash for EmailAddress {
         let (left, right) = split_at(&self.0).unwrap();
         left.hash(state);
         // Avoid allocating if right is already lowercase ASCII.
-        if right
-            .chars()
-            .all(|char| !char.is_ascii() || char.is_ascii_lowercase())
-        {
+        if !right.bytes().any(|b| b.is_ascii_uppercase()) {
             right.hash(state)
         } else {
             right.to_ascii_lowercase().hash(state);
@@ -809,10 +808,7 @@ impl EmailAddress {
     ///
     fn with_lowercase_domain<'a>(&'a self) -> Cow<'a, str> {
         let (left, right) = split_at(&self.0).unwrap();
-        if right
-            .chars()
-            .all(|char| !char.is_ascii() || char.is_ascii_lowercase())
-        {
+        if !right.bytes().any(|b| b.is_ascii_uppercase()) {
             Cow::Borrowed(&self.0)
         } else {
             Cow::Owned(format!("{}@{}", left, right.to_ascii_lowercase()))
